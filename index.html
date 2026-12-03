@@ -795,7 +795,7 @@ const SUJETS = "CADRAGE, DECOUVERTE, DOULEUR, TENTATIVES, INACTION, ENGAGEMENT, 
 
 const CLE_TRAD = "coaching_traduction";
 function modeTraduction(){ try{ return localStorage.getItem(CLE_TRAD) || "fidele"; }catch(e){ return "fidele"; } }
-const TRAD_FIDELE = "Chaque ligne traduite fidèlement, au plus près de l'anglais, presque mot à mot tant que le français reste compréhensible : mêmes idées, même ordre, mêmes images, mêmes tournures. Ne résume pas, ne reformule pas, n'embellis pas, n'ajoute rien et ne coupe rien : chaque phrase dite doit se retrouver en français. Garde les répétitions, les relances, les mots crus et le ton direct. Si une phrase est cassée à l'oral, traduis-la cassée. Tutoiement.";
+const TRAD_FIDELE = "Chaque ligne traduite fidèlement, au plus près de l'anglais, presque mot à mot tant que le français reste compréhensible : mêmes idées, même ordre, mêmes images, mêmes tournures. Ne résume pas, ne reformule pas, n'embellis pas, n'ajoute rien et ne coupe rien : chaque phrase dite doit se retrouver en français. Garde les répétitions, les relances, les mots crus et le ton direct. Si une phrase est cassée à l'oral, traduis-la cassée. Seule exception : les expressions toutes faites et les images propres à l'anglais, qui changeraient de sens mot à mot (par exemple « pull the trigger », « skin in the game », « red flag »). Pour celles-là, donne le vrai sens en français, suivi de l'expression anglaise entre parenthèses, par exemple « passer à l'action (pull the trigger) ». Tutoiement.";
 const TRAD_NATURELLE = "Chaque ligne en français parlé et naturel, par le sens, jamais mot à mot. Tutoiement.";
 
 function consigne(v, m){
