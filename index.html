@@ -318,6 +318,29 @@ body.en-seul .ligne.ici .en{color:var(--ink);font-size:20px;line-height:1.4}
       </div>
       <p id="cleEtat" class="note" style="margin-top:10px"></p>
     </div>
+    <h2 style="margin-top:30px">Traduction et voix</h2>
+    <div class="panneau">
+      <label class="lbl" for="choixTrad" style="margin-top:0">Traduction des prochaines vidéos</label>
+      <select id="choixTrad">
+        <option value="fidele">Fidèle, presque mot à mot</option>
+        <option value="naturelle">Naturelle, par le sens</option>
+      </select>
+      <p class="note" style="margin-top:8px">Les vidéos déjà traitées gardent leur traduction. Pour en changer, il faut les traiter à nouveau.</p>
+      <p class="note" style="margin:18px 0 12px">Pour une voix naturelle, mets ici ta clé Microsoft Azure (service « Speech »). Sans clé, l'appli garde la voix du téléphone.</p>
+      <label class="lbl" for="azCle">Clé Azure</label>
+      <input type="password" id="azCle" autocomplete="off" placeholder="Clé 1 de ta ressource Speech">
+      <label class="lbl" for="azRegion">Région</label>
+      <input type="text" id="azRegion" autocomplete="off" placeholder="francecentral">
+      <label class="lbl" for="azV1">Voix du coach</label>
+      <select id="azV1"></select>
+      <label class="lbl" for="azV2">Voix de l'autre personne</label>
+      <select id="azV2"></select>
+      <div class="rang" style="margin-top:12px">
+        <button class="btn" id="btnAz">Enregistrer et écouter</button>
+        <button class="btn" id="btnAzOff">Revenir à la voix du téléphone</button>
+      </div>
+      <p id="azEtat" class="note" style="margin-top:10px"></p>
+    </div>
     <h2 style="margin-top:30px">Mon serveur</h2>
     <div class="panneau">
       <p class="note" style="margin-bottom:12px">L'adresse et le mot de passe donnés par ton serveur à l'installation. Une fois ici, c'est lui qui traduit et qui fabrique l'audio, même quand ton téléphone est éteint. Tu n'as plus besoin de clé sur cet appareil.</p>
@@ -770,6 +793,11 @@ $("btnTraiter").onclick = async () => {
    ===================================================================== */
 const SUJETS = "CADRAGE, DECOUVERTE, DOULEUR, TENTATIVES, INACTION, ENGAGEMENT, PROFIL_EXPERT, PITCH, PRIX, MOYENS, REFLEXION, PEUR, CONJOINT, TIMING, TEMPS, DEJA, DOC, DECIDEUR, PREUVE, PAIEMENT, CLOSING, OBJECTION, AUTRE";
 
+const CLE_TRAD = "coaching_traduction";
+function modeTraduction(){ try{ return localStorage.getItem(CLE_TRAD) || "fidele"; }catch(e){ return "fidele"; } }
+const TRAD_FIDELE = "Chaque ligne traduite fidèlement, au plus près de l'anglais, presque mot à mot tant que le français reste compréhensible : mêmes idées, même ordre, mêmes images, mêmes tournures. Ne résume pas, ne reformule pas, n'embellis pas, n'ajoute rien et ne coupe rien : chaque phrase dite doit se retrouver en français. Garde les répétitions, les relances, les mots crus et le ton direct. Si une phrase est cassée à l'oral, traduis-la cassée. Tutoiement.";
+const TRAD_NATURELLE = "Chaque ligne en français parlé et naturel, par le sens, jamais mot à mot. Tutoiement.";
+
 function consigne(v, m){
   const lignes = [];
   for(let i = m.a; i <= m.b; i++){
@@ -783,7 +811,7 @@ Voici un passage de la vidéo « ${v.titre} »${m.debut != null ? `, de ${hms(m.
 ${lignes.join("\n")}
 
 TÂCHE 1 — TRADUIRE
-Chaque ligne en français parlé et naturel, par le sens, jamais mot à mot. Tutoiement. Garde l'énergie et le franc-parler du coach : s'il est direct, sois direct. Corrige les erreurs de reconnaissance évidentes. Quand le coach emploie un terme technique qui lui est propre, donne-le la première fois en français suivi de l'anglais entre parenthèses, par exemple « verrouillage (tie-down) ». Garde exactement les mêmes numéros.
+${modeTraduction() === "naturelle" ? TRAD_NATURELLE : TRAD_FIDELE} Garde l'énergie et le franc-parler du coach : s'il est direct, sois direct. Corrige les erreurs de reconnaissance évidentes. Quand le coach emploie un terme technique qui lui est propre, donne-le la première fois en français suivi de l'anglais entre parenthèses, par exemple « verrouillage (tie-down) ». Garde exactement les mêmes numéros.
 
 TÂCHE 2 — FAIRE COMPRENDRE
 Explique ce passage comme un mentor qui parle à un closer qui veut progresser. Phrases courtes, zéro jargon, des images du quotidien si ça aide.
@@ -1273,6 +1301,84 @@ const ICONE_LIRE  = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.
 const ICONE_PAUSE = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 4h4.5v16H6zM13.5 4H18v16h-4.5z"/></svg>';
 
 const Voix = {actif:false, file:[], pos:0, mi:-1, gen:0, garde:null, voix:null};
+/* =====================================================================
+   VOIX NATURELLE (Microsoft Azure). Sans clé Azure : la voix du téléphone.
+   Dire.speak / Dire.cancel remplacent speechSynthesis.speak / cancel.
+   ===================================================================== */
+const CLE_VOIX = "coaching_voix";
+const VOIX_AZURE = [
+  ["fr-FR-RemyMultilingualNeural", "Rémy · homme, très naturel"],
+  ["fr-FR-VivienneMultilingualNeural", "Vivienne · femme, très naturelle"],
+  ["fr-FR-HenriNeural", "Henri · homme"],
+  ["fr-FR-DeniseNeural", "Denise · femme"]];
+function confVoix(){ try{ return JSON.parse(localStorage.getItem(CLE_VOIX) || "{}"); }catch(e){ return {}; } }
+function echXml(t){ return String(t).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&apos;"})[c]); }
+const Dire = {
+  file: [], courant: null, el: null, gen: 0, cache: new Map(), alerte: false,
+  actif(){ const c = confVoix(); return !!(c.cle && c.region); },
+  nomVoix(loc){ const c = confVoix(); return loc ? (c.v2 || "fr-FR-HenriNeural") : (c.v1 || "fr-FR-RemyMultilingualNeural"); },
+  audio(txt, loc, conf){
+    const c = conf || confVoix(), nom = (conf && conf.essai) || this.nomVoix(loc), k = nom + "|" + txt;
+    if(!conf && this.cache.has(k)) return this.cache.get(k);
+    const p = (async () => {
+      const ssml = `<speak version="1.0" xml:lang="fr-FR"><voice name="${nom}">${echXml(txt)}</voice></speak>`;
+      const r = await fetch(`https://${c.region}.tts.speech.microsoft.com/cognitiveservices/v1`, {method: "POST",
+        headers: {"Ocp-Apim-Subscription-Key": c.cle, "Content-Type": "application/ssml+xml",
+                  "X-Microsoft-OutputFormat": "audio-24khz-48kbitrate-mono-mp3"}, body: ssml});
+      if(!r.ok) throw new Error(r.status === 401 ? "Clé Azure refusée, ou mauvaise région." : "Azure a répondu " + r.status + ".");
+      return URL.createObjectURL(await r.blob());
+    })();
+    if(conf) return p;
+    this.cache.set(k, p);
+    p.catch(() => this.cache.delete(k));
+    if(this.cache.size > 400){
+      const vieux = this.cache.keys().next().value, v = this.cache.get(vieux);
+      this.cache.delete(vieux); v.then(u => URL.revokeObjectURL(u)).catch(() => {});
+    }
+    return p;
+  },
+  precharge(txt, loc){ if(this.actif() && txt) this.audio(txt, loc).catch(() => {}); },
+  speak(u){
+    if(!this.actif()) return speechSynthesis.speak(u);
+    this.file.push(u);
+    if(!this.courant) this.suivant();
+  },
+  async suivant(){
+    const u = this.file.shift(); if(!u) return;
+    const g = this.gen; this.courant = u;
+    const fin = ok => {
+      if(g !== this.gen) return;
+      this.courant = null; this.el = null;
+      if(ok){ u.onend && u.onend({}); } else { u.onerror && u.onerror({error: "synthesis-failed"}); }
+      if(!this.courant) this.suivant();
+    };
+    let url;
+    try{ url = await this.audio(u.text, u.locuteur || 0); }
+    catch(e){
+      if(g !== this.gen) return;
+      if(!this.alerte){ this.alerte = true; toast("Voix Azure indisponible : je prends la voix du téléphone."); }
+      const v = new SpeechSynthesisUtterance(u.text);
+      v.lang = "fr-FR"; if(u.voice) v.voice = u.voice; v.rate = u.rate || 1;
+      v.onend = () => fin(true);
+      v.onerror = ev => { if(ev.error !== "interrupted" && ev.error !== "canceled") fin(true); };
+      speechSynthesis.speak(v);
+      return;
+    }
+    if(g !== this.gen) return;
+    const a = new Audio(url);
+    a.playbackRate = u.rate || 1; a.preservesPitch = true;
+    this.el = a;
+    a.onended = () => fin(true);
+    a.onerror = () => fin(false);
+    a.play().catch(() => fin(false));
+  },
+  cancel(){
+    this.gen++; this.file = []; this.courant = null;
+    if(this.el){ try{ this.el.pause(); }catch(e){} this.el = null; }
+    try{ speechSynthesis.cancel(); }catch(e){}
+  }
+};
+
 const PARLE = "speechSynthesis" in window;
 
 function choisitVoix(){
@@ -1359,7 +1465,7 @@ function lancePassage(mi, depuisLigne){
   if(MODE === "video") changeMode("lecon");
   Lecteur.pause();                          // pas deux voix en même temps
   Voix.gen++; clearTimeout(Voix.garde);
-  try{ speechSynthesis.cancel(); }catch(e){}
+  try{ Dire.cancel(); }catch(e){}
   Voix.mi = mi; Voix.file = fileDuPassage(mi); Voix.actif = true;
   Voix.pos = 0;
   if(depuisLigne != null){
@@ -1399,17 +1505,18 @@ function parle(){
   };
   u.onend = suite;
   u.onerror = e => { if(e.error !== "interrupted" && e.error !== "canceled") suite(); };
-  speechSynthesis.speak(u);
+  Dire.speak(u);
+  const apres = Voix.file[Voix.pos + 1]; if(apres && apres.txt) Dire.precharge(apres.txt, 0);
   // filet de sécurité : si le navigateur oublie de dire qu'il a fini
   const mots = it.txt.split(/\s+/).length;
   clearTimeout(Voix.garde);
-  Voix.garde = setTimeout(()=>{ if(g === Voix.gen && Voix.actif){ try{ speechSynthesis.cancel(); }catch(e){} suite(); } },
-                          (mots / 1.6 / u.rate + 5) * 1000);
+  Voix.garde = setTimeout(()=>{ if(g === Voix.gen && Voix.actif){ try{ Dire.cancel(); }catch(e){} suite(); } },
+                          (mots / 1.6 / u.rate + (Dire.actif() ? 12 : 5)) * 1000);
 }
 
 function arreteVoix(){
   Voix.actif = false; Voix.gen++; clearTimeout(Voix.garde);
-  if(PARLE){ try{ speechSynthesis.cancel(); }catch(e){} }
+  if(PARLE){ try{ Dire.cancel(); }catch(e){} }
   majBoutonVoix();
 }
 
@@ -1438,7 +1545,7 @@ $("btnEcoute").onclick = () => {
 };
 $("btnSuiv").onclick = () => { if(MODE === "lecon" && audioDispo()) return sauteChapitre(1); const k = suivantUtile(Voix.mi >= 0 ? Voix.mi : ICI_MOM, 1); if(k >= 0) lancePassage(k); };
 $("btnPrec").onclick = () => { if(MODE === "lecon" && audioDispo()) return sauteChapitre(-1); const k = suivantUtile(Voix.mi >= 0 ? Voix.mi : ICI_MOM, -1); if(k >= 0) lancePassage(k); };
-$("vitesse").onchange = () => { if(Voix.actif){ Voix.gen++; try{ speechSynthesis.cancel(); }catch(e){} parle(); } };
+$("vitesse").onchange = () => { if(Voix.actif){ Voix.gen++; try{ Dire.cancel(); }catch(e){} parle(); } };
 
 /* =====================================================================
    LA VIDÉO DOUBLÉE EN DIRECT
@@ -1477,7 +1584,7 @@ function majSousTitre(i){
 function coupeDub(){
   DUB.gen++; clearTimeout(DUB.garde);
   DUB.parle = false; DUB.enAttente = null;
-  if(PARLE && MODE === "video"){ try{ speechSynthesis.cancel(); }catch(e){} }
+  if(PARLE && MODE === "video"){ try{ Dire.cancel(); }catch(e){} }
   if(DUB.pauseParNous){ DUB.pauseParNous = false; }
 }
 
@@ -1492,7 +1599,7 @@ function dubLigne(i, saut){
       DUB.pauseParNous = true; Lecteur.pause();
       return;
     }
-    DUB.gen++; try{ speechSynthesis.cancel(); }catch(e){}
+    DUB.gen++; try{ Dire.cancel(); }catch(e){}
   }
   parleLigne(i);
 }
@@ -1504,10 +1611,11 @@ function parleLigne(i){
   const suivant = VID.segs[i+1];
   const dispo = Math.max(0.8, (suivant && suivant.t != null ? suivant.t : sg.t + 6) - Lecteur.temps());
   const mots = sg.fr.split(/\s+/).length;
-  const debit = Math.min(1.45, Math.max(1, (mots / 2.7) / dispo));   // accélère juste ce qu'il faut
+  const debit = $("optAttendre").checked ? 1 : Math.min(1.15, Math.max(1, (mots / 2.7) / dispo));   // la vidéo attend : voix posée
   const {voix, hauteur} = voixPour(LOCUTEUR[i] || 0);
   const u = new SpeechSynthesisUtterance(sg.fr);
   u.lang = "fr-FR"; if(voix) u.voice = voix; u.pitch = hauteur;
+  u.locuteur = LOCUTEUR[i] || 0;
   u.rate = debit * (parseFloat($("vitesse").value) || 1);
   const fin = () => {
     if(g !== DUB.gen) return;
@@ -1521,21 +1629,22 @@ function parleLigne(i){
   };
   u.onend = fin;
   u.onerror = e => { if(e.error !== "interrupted" && e.error !== "canceled") fin(); };
-  speechSynthesis.speak(u);
+  Dire.speak(u);
+  if(suivant && suivant.fr) Dire.precharge(suivant.fr, LOCUTEUR[i+1] || 0);
   clearTimeout(DUB.garde);
-  DUB.garde = setTimeout(() => { if(g === DUB.gen){ try{ speechSynthesis.cancel(); }catch(e){} fin(); } }, (mots / 1.6 / u.rate + 5) * 1000);
+  DUB.garde = setTimeout(() => { if(g === DUB.gen){ try{ Dire.cancel(); }catch(e){} fin(); } }, (mots / 1.6 / u.rate + (Dire.actif() ? 12 : 5)) * 1000);
 }
 
 /* Lire une suite de textes, sans rien d'autre (explication d'un arrêt, réponse à une question) */
 function lisTextes(textes){
   if(!PARLE) return toast("Ouvre la page dans Chrome ou Edge pour l'écoute");
   coupeDub(); if(Voix.actif) arreteVoix();
-  try{ speechSynthesis.cancel(); }catch(e){}
+  try{ Dire.cancel(); }catch(e){}
   textes.flatMap(t => phrases(t)).forEach(p => {
     const u = new SpeechSynthesisUtterance(p);
     u.lang = "fr-FR"; if(Voix.voix) u.voice = Voix.voix;
     u.rate = parseFloat($("vitesse").value) || 1;
-    speechSynthesis.speak(u);
+    Dire.speak(u);
   });
 }
 
@@ -2150,6 +2259,31 @@ window.addEventListener("offline", () => { if(VID) majAide(); choisitVoix(); });
   if(k) gardeCleCommune(k);
   if(k){ API_KEY = k; $("cle").value = k; $("cleEtat").innerHTML = '<span class="ok">Clé en place.</span>'; }
   rendBiblio();
+})();
+
+/* ----- réglages : traduction et voix ----- */
+(function(){
+  const opts = VOIX_AZURE.map(([v, n]) => `<option value="${v}">${n}</option>`).join("");
+  $("azV1").innerHTML = opts; $("azV2").innerHTML = opts;
+  const c = confVoix();
+  $("azCle").value = c.cle || ""; $("azRegion").value = c.region || "";
+  $("azV1").value = c.v1 || "fr-FR-RemyMultilingualNeural"; $("azV2").value = c.v2 || "fr-FR-HenriNeural";
+  $("choixTrad").value = modeTraduction();
+  $("choixTrad").onchange = () => { try{ localStorage.setItem(CLE_TRAD, $("choixTrad").value); }catch(e){} toast("Enregistré"); };
+  $("azEtat").textContent = Dire.actif() ? "Voix Azure active." : "Voix du téléphone.";
+  $("btnAz").onclick = async () => {
+    const n = {cle: $("azCle").value.trim(), region: $("azRegion").value.trim().toLowerCase().replace(/\s+/g, ""),
+               v1: $("azV1").value, v2: $("azV2").value};
+    if(!n.cle || !n.region){ $("azEtat").textContent = "Il faut la clé et la région."; return; }
+    $("azEtat").textContent = "Je teste…";
+    try{
+      const url = await Dire.audio("Salut. Voilà la voix qui te lira tes coachings, en français.", 0, {...n, essai: n.v1});
+      localStorage.setItem(CLE_VOIX, JSON.stringify(n)); Dire.cache.clear(); Dire.alerte = false;
+      $("azEtat").textContent = "Ça marche. Voix Azure active.";
+      new Audio(url).play().catch(() => {});
+    }catch(e){ $("azEtat").textContent = "Échec : " + e.message; }
+  };
+  $("btnAzOff").onclick = () => { try{ localStorage.removeItem(CLE_VOIX); }catch(e){} Dire.cancel(); $("azEtat").textContent = "Voix du téléphone."; };
 })();
 </script>
 </body>
